@@ -40,6 +40,8 @@ DEFAULT_CONFIG_PATH = BASE_DIR / "panel.yaml"
 SUPERVISOR_CORE_URL = "http://supervisor/core"
 OPTIONS_PATH = Path("/data/options.json")  # App options, written by the Supervisor
 CACHE_SECONDS = 1.0
+# Changes on every start (update, new options): open tablets notice it and reload
+BUILD_ID = str(int(time.time()))
 FORECAST_SECONDS = 15 * 60
 HEATER_OPEN_AT = 25  # thermostat setpoint at or above which the valve counts as open
 FLIGHT_HOURS = 3  # how far back the flight tile lists aircraft
@@ -619,6 +621,7 @@ def create_app(ha, config):
                   else describe(entity, states.get(eid), labels, states)
                   for eid, entity in entities.items()}
         result["_header"] = header_info(ha, states, config)
+        result["_build"] = BUILD_ID
         for index, section in enumerate(config["sections"]):
             if section["airing"]:
                 result[f"_airing_{index}"] = airing_advice(section, states, labels)
@@ -644,7 +647,7 @@ def create_app(ha, config):
 
     @app.get("/")
     def index():
-        return render_template("index.html", config=config)
+        return render_template("index.html", config=config, build=BUILD_ID)
 
     @app.get("/api/state")
     def state():

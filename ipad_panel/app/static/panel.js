@@ -123,6 +123,8 @@
   function renderExtras(states) {
     if (states._quote) {
       setText('quote-text', '„' + states._quote.text + '“');
+      var quoteBox = document.getElementById('quote-text');
+      if (quoteBox) { quoteBox.className = states._quote.text.length > 100 ? 'long' : ''; }
       setText('quote-author', '– ' + states._quote.author);
     }
     var cells = document.querySelectorAll('.airing-cell');
@@ -139,6 +141,8 @@
   }
 
   function render(states) {
+    // The app was updated or restarted: load the new page and files
+    if (states._build && states._build !== BUILD) { window.location.reload(true); return; }
     renderHeader(states._header);
     renderExtras(states);
     for (var i = 0; i < tiles.length; i++) {
