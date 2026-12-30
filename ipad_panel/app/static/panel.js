@@ -149,6 +149,54 @@
     setText('clock', now.getHours() + ':' + (minutes < 10 ? '0' : '') + minutes);
   }
 
+  // Rest mode: after DIM.after seconds without a touch everything but the clock and
+  // the current weather fades. The first touch only wakes the panel, it presses nothing.
+  var dimmer = document.getElementById('dimmer');
+  var lastTouch = new Date().getTime();
+  var dimmed = '';
+
+  function isNight(now) {
+    if (DIM.night_start === null || DIM.night_end === null) { return false; }
+    var minutes = now.getHours() * 60 + now.getMinutes();
+    if (DIM.night_start <= DIM.night_end) { return minutes >= DIM.night_start && minutes < DIM.night_end; }
+    return minutes >= DIM.night_start || minutes < DIM.night_end;
+  }
+
+  function setDim(mode) {
+    if (mode === dimmed) { return; }
+    dimmed = mode;
+    var body = document.body;
+    body.className = body.className.replace(/ ?dim-(day|night)/g, '') + (mode ? ' dim-' + mode : '');
+    var level = mode === 'night' ? DIM.night_level : DIM.level;
+    var rest = mode ? String(Math.max(0.05, 1 - level)) : '';
+    var parts = document.querySelectorAll('.part, #forecast, #error');
+    for (var p = 0; p < parts.length; p++) { parts[p].style.opacity = rest; }
+    // At night the clock and weather dim a little too
+    var header = document.getElementById('header');
+    if (header) { header.style.opacity = mode === 'night' ? String(Math.max(0.3, 1 - level / 2)) : ''; }
+    dimmer.style.display = mode ? 'block' : 'none';
+  }
+
+  function checkDim() {
+    if (!DIM.after) { return; }
+    var now = new Date();
+    if (now.getTime() - lastTouch >= DIM.after * 1000) { setDim(isNight(now) ? 'night' : 'day'); }
+  }
+
+  function wake(event) {
+    lastTouch = new Date().getTime();
+    if (dimmed) {
+      setDim('');
+      if (event && event.target === dimmer) { event.preventDefault(); event.stopPropagation(); }
+    }
+  }
+
+  dimmer.addEventListener('touchstart', wake, false);
+  dimmer.addEventListener('click', wake, false);
+  document.addEventListener('touchstart', function () { lastTouch = new Date().getTime(); }, false);
+  document.addEventListener('click', function () { lastTouch = new Date().getTime(); }, false);
+  setInterval(checkDim, 5000);
+
   for (var i = 0; i < tiles.length; i++) { tiles[i].addEventListener('click', onTap, false); }
   tick();
   setInterval(tick, 5000);

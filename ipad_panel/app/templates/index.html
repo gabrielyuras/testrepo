@@ -48,6 +48,8 @@
 </div>
 {% endfor %}
 <div class="end"></div>
+<div id="dimmer"></div>
+<script>var DIM = {{ config.dim | tojson }};</script>
 <script>var LABELS = {{ {'sun': 'Sonne' if config.language == 'de' else 'Sol', 'map': config.labels.flights_map} | tojson }};</script>
 <script src="/static/panel.js"></script>
 </body>

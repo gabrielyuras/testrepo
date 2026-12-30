@@ -338,7 +338,25 @@ def normalize(config):
     weather = config.get("weather")
     if weather and domain_of(weather) != "weather":
         sys.exit(f"weather: must be a weather entity, not {weather}")
-    return {"title": config.get("title", "Home"), "language": language,
+    dim = config.get("dim") or {}
+    def clock(value, default):
+        text = str(value or default)
+        try:
+            hours, minutes = (int(part) for part in text.split(":"))
+            return hours * 60 + minutes if 0 <= hours < 24 and 0 <= minutes < 60 else None
+        except ValueError:
+            return None
+    def share(value, default):
+        return min(1.0, max(0.0, float(value))) if _is_number(value) else default
+    dim_settings = {
+        # Seconds without a touch before the panel dims; 0 switches dimming off
+        "after": max(0, int(float(dim.get("after", 120)))) if _is_number(dim.get("after", 120)) else 120,
+        "level": share(dim.get("level"), 0.6),            # how much darker by day
+        "night_level": share(dim.get("night_level"), 0.85),  # how much darker at night
+        "night_start": clock(dim.get("night_start"), "22:00"),  # minutes after midnight
+        "night_end": clock(dim.get("night_end"), "06:30"),
+    }
+    return {"title": config.get("title", "Home"), "language": language, "dim": dim_settings,
             "labels": LABELS[language], "sections": sections,
             "weather": weather, "forecast_days": int(config.get("forecast_days", 5))}
 

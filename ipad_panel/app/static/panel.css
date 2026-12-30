@@ -26,6 +26,10 @@ body {
 .fday .t span { color: #8a94a3; }
 .fday .r { font-size: 13px; color: #7fb3e8; min-height: 16px; }
 
+/* Rest mode: a transparent layer catches the waking touch */
+#dimmer { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; background: transparent; }
+.part, #forecast, #header { -webkit-transition: opacity 1.5s; transition: opacity 1.5s; }
+
 #error { display: none; margin: 6px; padding: 12px; border-radius: 8px; background: #a32f2f; }
 h2 { margin: 14px 6px 4px; font-size: 17px; font-weight: normal; color: #a3adba; }
 .grid:after { content: ""; display: block; clear: both; }
