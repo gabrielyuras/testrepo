@@ -13,6 +13,7 @@ Connection settings, in order of precedence:
 """
 
 import argparse
+import math
 import os
 import sys
 import json
@@ -26,6 +27,8 @@ import requests
 import yaml
 from flask import Flask, jsonify, render_template, request
 from waitress import serve
+
+from quotes_de import quote_for
 
 try:  # Optional: only needed when running outside Home Assistant
     from dotenv import load_dotenv
@@ -43,6 +46,8 @@ FLIGHT_HOURS = 3  # how far back the flight tile lists aircraft
 FLIGHT_SECONDS = 60  # logbook cache for the flight tile
 FLIGHT_MAX = 4  # aircraft shown on the flight tile
 FLIGHTRADAR_URL = "https://www.flightradar24.com/"
+AIRING_HUMIDITY = 65  # % room humidity from which airing is suggested (as the Lüften automation)
+AIRING_DRIER_BY = 1.0  # g/m³ the outside air must be drier than the room
 
 WEATHER_ICONS = {
     "clear-night": "🌙", "cloudy": "☁️", "exceptional": "⚠️", "fog": "🌫️",
@@ -99,6 +104,7 @@ LABELS = {
         "today": "Heute", "rain": "Regen",
         "flights_now": "Gerade in der Nähe: {n}", "flights_none": "Keine Flugzeuge in den letzten 3 h",
         "flights_map": "Karte öffnen",
+        "airing": "Lüften", "airing_outside_drier": "draußen trockener",
         "weekdays": ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
         "months": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                    "August", "September", "Oktober", "November", "Dezember"],
@@ -127,6 +133,7 @@ LABELS = {
         "today": "Hoy", "rain": "Lluvia",
         "flights_now": "Ahora cerca: {n}", "flights_none": "Ningún avión en las últimas 3 h",
         "flights_map": "Abrir mapa",
+        "airing": "Ventilar", "airing_outside_drier": "afuera más seco",
         "weekdays": ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"],
         "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                    "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
@@ -323,12 +330,24 @@ def normalize(config):
                 {"id": entry["id"], "name": entry.get("name"), "domain": domain,
                  # Optional room thermometer and thermostat for a target-temperature tile
                  "sensor": entry.get("sensor"), "heater": entry.get("heater"),
+                 # Optional humidity sensor: shown next to a temperature, used for airing
+                 "humidity": entry.get("humidity"),
                  # type: flights -> aircraft list from the logbook, opens Flightradar24
                  "type": "flights" if entry.get("type") == "flights" else None}
             )
         width = section.get("width", 100)
         width = width if width in (25, 50, 75, 100) else 100
+        airing = section.get("airing")
+        airing = airing if isinstance(airing, dict) else None
+        if airing:
+            airing = {"threshold": float(airing.get("threshold", AIRING_HUMIDITY)),
+                      "outside_temperature": airing.get("outside_temperature"),
+                      "outside_humidity": airing.get("outside_humidity")}
         sections.append({"name": section.get("name", ""), "entities": entities,
+                         # quote: true -> the daily quote instead of tiles
+                         "quote": bool(section.get("quote")),
+                         # airing: {...} -> a hint tile after the section's rooms
+                         "airing": airing,
                          # Share of the page width; narrower sections sit side by side.
                          # Cells keep the size of a full-width row's tiles.
                          "width": width, "cell": round(2500 / width, 2)})
@@ -367,6 +386,13 @@ def describe(entity, raw, labels, states=None):
         return {"name": entity["name"] or entity["id"], "text": labels["not_found"],
                 "on": False, "available": False}
     result = _describe(entity, raw, labels)
+    humidity = (states or {}).get(entity.get("humidity") or "")
+    if entity["domain"] == "sensor" and _is_number(raw["state"]) and entity.get("humidity"):
+        # Large value, small unit; humidity after a dash
+        result["parts"] = {"value": format_number(raw["state"]),
+                           "unit": raw["attributes"].get("unit_of_measurement") or "",
+                           "humidity": str(round(float(humidity["state"])))
+                           if humidity is not None and _is_number(humidity["state"]) else ""}
     room = (states or {}).get(entity.get("sensor") or "")
     if room is not None and _is_number(room["state"]) and result["available"]:
         target = raw["attributes"].get("temperature") if entity["domain"] == "climate" \
@@ -455,6 +481,40 @@ def describe_flights(ha, entity, raw, labels, states):
                    "sub": "" if flights else labels["flights_none"],
                    "flights": flights, "map": map_url})
     return result
+
+
+def absolute_humidity(temperature, relative):
+    """Water vapour in g/m³ (Magnus formula), to compare inside and outside air."""
+    vapour = relative / 100 * 6.112 * math.exp(17.62 * temperature / (243.12 + temperature))
+    return 216.7 * vapour / (273.15 + temperature)
+
+
+def airing_advice(section, states, labels):
+    """Rooms that are humid while the outside air is drier: worth opening a window."""
+    settings, rooms = section["airing"], []
+    outside_t = states.get(settings["outside_temperature"] or "")
+    outside_h = states.get(settings["outside_humidity"] or "")
+    outside = None
+    if outside_t and outside_h and _is_number(outside_t["state"]) and _is_number(outside_h["state"]):
+        outside = absolute_humidity(float(outside_t["state"]), float(outside_h["state"]))
+    for entity in section["entities"]:
+        temperature = states.get(entity.get("sensor") or "")
+        humidity = states.get(entity.get("humidity") or "")
+        if not (temperature and humidity and _is_number(temperature["state"])
+                and _is_number(humidity["state"])):
+            continue
+        relative = float(humidity["state"])
+        if relative < settings["threshold"]:
+            continue
+        inside = absolute_humidity(float(temperature["state"]), relative)
+        if outside is not None and outside > inside - AIRING_DRIER_BY:
+            continue  # opening the window would not dry the room
+        name = (entity["name"] or entity["id"]).replace("🐉", "").strip()
+        rooms.append(f"{name}\u00a0{round(relative)}\u00a0%")
+    if not rooms:
+        return {"show": False}
+    return {"show": True, "title": labels["airing"], "rooms": " · ".join(rooms),
+            "note": labels["airing_outside_drier"] if outside is not None else ""}
 
 
 def _is_number(value):
@@ -559,6 +619,15 @@ def create_app(ha, config):
                   else describe(entity, states.get(eid), labels, states)
                   for eid, entity in entities.items()}
         result["_header"] = header_info(ha, states, config)
+        for index, section in enumerate(config["sections"]):
+            if section["airing"]:
+                result[f"_airing_{index}"] = airing_advice(section, states, labels)
+        if any(section["quote"] for section in config["sections"]):
+            try:
+                zone = ZoneInfo(ha.time_zone())
+            except Exception:
+                zone = timezone.utc
+            result["_quote"] = quote_for(datetime.now(zone).date())
         return result
 
     @app.after_request

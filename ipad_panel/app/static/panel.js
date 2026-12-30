@@ -96,14 +96,57 @@
     }
   }
 
+  function span(className, text) {
+    var node = document.createElement('span');
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  // "20,6 °C – 53 %" with small units, or plain text
+  function setState(box, state) {
+    var parts = state.parts;
+    var key = parts ? parts.value + parts.unit + parts.humidity : state.text;
+    if (box.getAttribute('data-key') === key) { return; }
+    box.setAttribute('data-key', key);
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+    if (!parts) { box.textContent = state.text; return; }
+    box.appendChild(span('v', parts.value));
+    box.appendChild(span('u', parts.unit));
+    if (parts.humidity) {
+      box.appendChild(span('sep', ' – '));
+      box.appendChild(span('h', parts.humidity));
+      box.appendChild(span('u', '%'));
+    }
+  }
+
+  function renderExtras(states) {
+    if (states._quote) {
+      setText('quote-text', '„' + states._quote.text + '“');
+      setText('quote-author', '– ' + states._quote.author);
+    }
+    var cells = document.querySelectorAll('.airing-cell');
+    for (var i = 0; i < cells.length; i++) {
+      var advice = states['_airing_' + cells[i].id.replace('airing-', '')];
+      if (!advice) { continue; }
+      cells[i].style.visibility = advice.show ? 'visible' : 'hidden';
+      if (advice.show) {
+        cells[i].querySelector('.a-title').textContent = advice.title;
+        cells[i].querySelector('.a-rooms').textContent = advice.rooms;
+        cells[i].querySelector('.a-note').textContent = advice.note;
+      }
+    }
+  }
+
   function render(states) {
     renderHeader(states._header);
+    renderExtras(states);
     for (var i = 0; i < tiles.length; i++) {
       var tile = tiles[i];
       var state = states[tile.getAttribute('data-entity')];
       if (!state) { continue; }
       tile.querySelector('.name').textContent = state.name;
-      tile.querySelector('.state').textContent = state.text;
+      setState(tile.querySelector('.state'), state);
       tile.querySelector('.sub').textContent = state.sub || '';
       if (state.flights) { renderFlights(tile, state); }
       tile.className = tile.getAttribute('data-base') + (state.on ? ' on' : '') + (state.heat ? ' heat' : '') +

@@ -44,6 +44,20 @@ h2 { margin: 14px 6px 4px; font-size: 17px; font-weight: normal; color: #a3adba;
 .tile.heat { background: #c8642c; color: #fff4ec; }
 .tile.heat .sub { color: #ffe1cc; }
 .tile.short { height: 112px; }
+/* Temperature with humidity: small units */
+.state .v { font-size: 27px; }
+.state .h { font-size: 22px; }
+.state .u { font-size: 14px; margin-left: 2px; color: #a3adba; }
+.state .sep { font-size: 20px; color: #6f7a88; }
+/* Airing hint in the free slot of the heating row */
+.tile.airing { background: #f3c04b; color: #1d1a10; }
+.tile.airing .a-icon { float: right; font-size: 34px; line-height: 40px; }
+.tile.airing .a-title { font-size: 24px; }
+.tile.airing .sub { clear: both; margin-top: 6px; color: #4a3d10; white-space: normal; }
+/* Daily quote */
+.tile.quote { padding: 14px 20px; background: #232a35; }
+#quote-text { font-family: Georgia, "Times New Roman", serif; font-size: 20px; line-height: 26px; font-style: italic; color: #e6e9ee; max-height: 52px; overflow: hidden; }
+#quote-author { margin-top: 6px; font-size: 14px; color: #a3adba; text-align: right; }
 .tile.flights.on { background: #2c4a6b; color: #f2f4f7; }
 .tile.flights .state { font-size: 18px; line-height: 22px; color: #a3adba; }
 .tile.flights.on .state { color: #cfe3f7; }

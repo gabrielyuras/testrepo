@@ -25,8 +25,11 @@
 {% macro btn(action, label) %}<button type="button" data-action="{{ action }}">{{ label }}</button>{% endmacro %}
 {% for section in config.sections %}
 {% if section.width < 100 %}<div class="part narrow" style="width:{{ section.width }}%">{% else %}<div class="part">{% endif %}
-<h2>{{ section.name }}</h2>
+{% if section.name %}<h2>{{ section.name }}</h2>{% else %}<h2>&nbsp;</h2>{% endif %}
 <div class="grid">
+  {% if section.quote %}
+  <div class="cell" style="width:100%"><div class="tile short quote"><div id="quote-text"></div><div id="quote-author"></div></div></div>
+  {% endif %}
   {% for e in section.entities %}
   {% if e.type == 'flights' %}<div class="cell" style="width:100%">{% elif section.width < 100 %}<div class="cell" style="width:{{ section.cell }}%">{% else %}<div class="cell">{% endif %}
     {% set tap = 'map' if e.type == 'flights' else 'run' if e.domain in ['scene', 'script', 'button'] else 'toggle' if e.domain in ['light', 'switch', 'fan', 'input_boolean', 'media_player'] else '' %}
@@ -44,6 +47,11 @@
     </div>
   </div>
   {% endfor %}
+  {% if section.airing %}
+  <div class="cell airing-cell" id="airing-{{ loop.index0 }}" style="visibility:hidden"><div class="tile airing">
+    <div class="a-icon">🪟💨</div><div class="name a-title"></div><div class="sub a-rooms"></div><div class="sub a-note"></div>
+  </div></div>
+  {% endif %}
 </div>
 </div>
 {% endfor %}
