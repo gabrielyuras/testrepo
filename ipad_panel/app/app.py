@@ -39,6 +39,10 @@ OPTIONS_PATH = Path("/data/options.json")  # App options, written by the Supervi
 CACHE_SECONDS = 1.0
 FORECAST_SECONDS = 15 * 60
 HEATER_OPEN_AT = 25  # thermostat setpoint at or above which the valve counts as open
+FLIGHT_HOURS = 3  # how far back the flight tile lists aircraft
+FLIGHT_SECONDS = 60  # logbook cache for the flight tile
+FLIGHT_MAX = 4  # aircraft shown on the flight tile
+FLIGHTRADAR_URL = "https://www.flightradar24.com/"
 
 WEATHER_ICONS = {
     "clear-night": "🌙", "cloudy": "☁️", "exceptional": "⚠️", "fog": "🌫️",
@@ -93,6 +97,8 @@ LABELS = {
         "room": "Raum", "heating": "heizt", "reached": "erreicht", "target": "Ziel",
         "humidity": "Feuchte", "wind": "Wind", "sunrise": "Aufgang", "sunset": "Untergang",
         "today": "Heute", "rain": "Regen",
+        "flights_now": "Gerade in der Nähe: {n}", "flights_none": "Keine Flugzeuge in den letzten 3 h",
+        "flights_map": "Karte öffnen",
         "weekdays": ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
         "months": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
                    "August", "September", "Oktober", "November", "Dezember"],
@@ -119,6 +125,8 @@ LABELS = {
         "room": "Sala", "heating": "calentando", "reached": "alcanzada", "target": "Meta",
         "humidity": "Humedad", "wind": "Viento", "sunrise": "Salida", "sunset": "Puesta",
         "today": "Hoy", "rain": "Lluvia",
+        "flights_now": "Ahora cerca: {n}", "flights_none": "Ningún avión en las últimas 3 h",
+        "flights_map": "Abrir mapa",
         "weekdays": ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"],
         "months": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
                    "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
@@ -181,6 +189,19 @@ class HomeAssistant:
         self._forecasts[entity_id] = (time.monotonic(), forecast)
         return forecast
 
+    def flights(self, entity_id):
+        """Aircraft the flight automation wrote to the logbook (OpenSky only keeps a count)."""
+        cached = getattr(self, "_flights", None)
+        if cached and cached[0] == entity_id and time.monotonic() - cached[1] < FLIGHT_SECONDS:
+            return cached[2]
+        start = (datetime.now(timezone.utc) - timedelta(hours=FLIGHT_HOURS)).isoformat()
+        response = requests.get(f"{self.url}/api/logbook/{start}", headers=self.headers,
+                                params={"entity": entity_id}, timeout=10)
+        response.raise_for_status()
+        entries = response.json()
+        self._flights = (entity_id, time.monotonic(), entries)
+        return entries
+
     def time_zone(self):
         if not getattr(self, "_time_zone", None):
             response = requests.get(f"{self.url}/api/config", headers=self.headers, timeout=8)
@@ -210,6 +231,8 @@ class DemoHomeAssistant:
             item("scene.movie", "unknown", "Filmabend"),
             item("weather.home", "partlycloudy", "Wetter", temperature=7.4, humidity=81,
                  wind_speed=11.2, wind_speed_unit="km/h", temperature_unit="°C"),
+            item("sensor.opensky", "1", "OpenSky", unit_of_measurement="flights"),
+            item("zone.home", "0", "Zuhause", latitude=52.52, longitude=13.40),
             item("sun.sun", "above_horizon", "Sonne",
                  next_rising="2026-12-31T07:16:00+00:00", next_setting="2026-12-30T15:35:00+00:00"),
         ]
@@ -228,6 +251,12 @@ class DemoHomeAssistant:
 
     def time_zone(self):
         return "Europe/Berlin"
+
+    def flights(self, entity_id):
+        now = datetime.now(timezone.utc)
+        return [{"when": (now - timedelta(minutes=m)).isoformat(), "name": f"✈️ {c}",
+                 "message": f"überfliegt das Haus in {a} m Höhe", "entity_id": entity_id}
+                for m, c, a in ((95, "DHMIH", 1200), (48, "EWG9TN", 3810), (5, "DLH4KL", 10668))]
 
     def call(self, domain, service, data):
         entry = self._states[data["entity_id"]]
@@ -259,6 +288,9 @@ DEMO_CONFIG = {
         {"name": "Klima und mehr",
          "entities": ["input_number.target", "climate.home", "sensor.outside",
                       "cover.blinds", "scene.movie"]},
+        {"name": "Szenen", "width": 25, "entities": ["switch.coffee"]},
+        {"name": "Flugzeuge", "width": 75,
+         "entities": [{"id": "sensor.opensky", "name": "OpenSky · 10 km", "type": "flights"}]},
     ],
 }
 
@@ -290,9 +322,16 @@ def normalize(config):
             entities.append(
                 {"id": entry["id"], "name": entry.get("name"), "domain": domain,
                  # Optional room thermometer and thermostat for a target-temperature tile
-                 "sensor": entry.get("sensor"), "heater": entry.get("heater")}
+                 "sensor": entry.get("sensor"), "heater": entry.get("heater"),
+                 # type: flights -> aircraft list from the logbook, opens Flightradar24
+                 "type": "flights" if entry.get("type") == "flights" else None}
             )
-        sections.append({"name": section.get("name", ""), "entities": entities})
+        width = section.get("width", 100)
+        width = width if width in (25, 50, 75, 100) else 100
+        sections.append({"name": section.get("name", ""), "entities": entities,
+                         # Share of the page width; narrower sections sit side by side.
+                         # Cells keep the size of a full-width row's tiles.
+                         "width": width, "cell": round(2500 / width, 2)})
     language = config.get("language", "de")
     if language not in LABELS:
         language = "de"
@@ -356,6 +395,48 @@ def _describe(entity, raw, labels):
         "on": state in ACTIVE_STATES,
         "available": state != "unavailable",
     }
+
+
+def describe_flights(ha, entity, raw, labels, states):
+    """Count from the OpenSky sensor, recent aircraft from the logbook."""
+    result = describe(entity, raw, labels)
+    if not result["available"]:
+        return result
+    count = int(float(raw["state"])) if _is_number(raw["state"]) else 0
+    try:
+        zone = ZoneInfo(ha.time_zone())
+    except Exception:
+        zone = timezone.utc
+    try:
+        entries = ha.flights(entity["id"])
+    except Exception as error:  # the tile still shows the count
+        print(f"Flight list unavailable: {type(error).__name__}", flush=True)
+        entries = []
+    seen, flights = set(), []
+    for entry in reversed(entries):  # newest first
+        callsign = (entry.get("name") or "").replace("✈️", "").strip().upper()
+        if not callsign or not callsign.isalnum() or callsign in seen:
+            continue
+        seen.add(callsign)
+        moment = _local_time(entry.get("when"), zone)
+        height = ""
+        words = (entry.get("message") or "").split()
+        if "m" in words:
+            value = words[words.index("m") - 1]
+            if _is_number(value):
+                height = f"{int(float(value)):,} m".replace(",", ".")
+        flights.append({"callsign": callsign, "time": moment.strftime("%H:%M") if moment else "",
+                        "height": height, "url": FLIGHTRADAR_URL + callsign})
+        if len(flights) >= FLIGHT_MAX:
+            break
+    home = (states or {}).get("zone.home", {}).get("attributes", {})
+    map_url = FLIGHTRADAR_URL
+    if _is_number(home.get("latitude")) and _is_number(home.get("longitude")):
+        map_url += f"{float(home['latitude']):.2f},{float(home['longitude']):.2f}/11"
+    result.update({"text": labels["flights_now"].format(n=count), "on": count > 0,
+                   "sub": "" if flights else labels["flights_none"],
+                   "flights": flights, "map": map_url})
+    return result
 
 
 def _is_number(value):
@@ -455,7 +536,9 @@ def create_app(ha, config):
 
     def snapshot():
         states = ha.states()
-        result = {eid: describe(entity, states.get(eid), labels, states)
+        result = {eid: describe_flights(ha, entity, states.get(eid), labels, states)
+                  if entity["type"] == "flights" and states.get(eid) is not None
+                  else describe(entity, states.get(eid), labels, states)
                   for eid, entity in entities.items()}
         result["_header"] = header_info(ha, states, config)
         return result

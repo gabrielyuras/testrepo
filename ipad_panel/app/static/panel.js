@@ -75,6 +75,27 @@
     }
   }
 
+  // Each aircraft is a link to its Flightradar24 page; the tile itself opens the map
+  function renderFlights(tile, state) {
+    tile.setAttribute('data-map', state.map || '');
+    var box = tile.querySelector('.planes');
+    var key = '';
+    for (var k = 0; k < state.flights.length; k++) { key += state.flights[k].callsign + state.flights[k].time; }
+    if (box.getAttribute('data-key') === key) { return; }
+    box.setAttribute('data-key', key);
+    while (box.firstChild) { box.removeChild(box.firstChild); }
+    for (var i = 0; i < state.flights.length; i++) {
+      var f = state.flights[i];
+      var link = document.createElement('a');
+      link.className = 'plane';
+      link.href = f.url;
+      link.target = '_blank';
+      link.appendChild(div('cs', '✈ ' + f.callsign));
+      link.appendChild(div('meta', f.time + (f.height ? ' · ' + f.height : '')));
+      box.appendChild(link);
+    }
+  }
+
   function render(states) {
     renderHeader(states._header);
     for (var i = 0; i < tiles.length; i++) {
@@ -84,6 +105,7 @@
       tile.querySelector('.name').textContent = state.name;
       tile.querySelector('.state').textContent = state.text;
       tile.querySelector('.sub').textContent = state.sub || '';
+      if (state.flights) { renderFlights(tile, state); }
       tile.className = tile.getAttribute('data-base') + (state.on ? ' on' : '') + (state.heat ? ' heat' : '') +
         (state.available ? '' : ' off-line');
     }
@@ -102,6 +124,16 @@
     while (node && node !== this && !node.getAttribute('data-action')) { node = node.parentNode; }
     var action = node && node.getAttribute('data-action');
     var tile = this;
+    if (action === 'map') {
+      // A tap on an aircraft follows its own link; anywhere else opens the map
+      var target = event.target;
+      while (target && target !== tile) {
+        if (target.tagName === 'A') { return; }
+        target = target.parentNode;
+      }
+      if (tile.getAttribute('data-map')) { window.open(tile.getAttribute('data-map'), '_blank'); }
+      return;
+    }
     if (!action || tile.className.indexOf('busy') !== -1) { return; }
     var current = ++sequence;
     tile.className += ' busy';

@@ -29,6 +29,10 @@ body {
 #error { display: none; margin: 6px; padding: 12px; border-radius: 8px; background: #a32f2f; }
 h2 { margin: 14px 6px 4px; font-size: 17px; font-weight: normal; color: #a3adba; }
 .grid:after { content: ""; display: block; clear: both; }
+/* Sections narrower than the page sit side by side (width set inline) */
+.part { clear: both; }
+.part.narrow { float: left; clear: none; }
+.end { clear: both; }
 .cell { float: left; width: 25%; padding: 6px; }
 .tile { height: 170px; padding: 14px; border-radius: 12px; background: #272d36; position: relative; overflow: hidden; }
 .tile[data-action] { cursor: pointer; }
@@ -36,6 +40,16 @@ h2 { margin: 14px 6px 4px; font-size: 17px; font-weight: normal; color: #a3adba;
 .tile.heat { background: #c8642c; color: #fff4ec; }
 .tile.heat .sub { color: #ffe1cc; }
 .tile.short { height: 112px; }
+.tile.flights.on { background: #2c4a6b; color: #f2f4f7; }
+.tile.flights .state { font-size: 18px; line-height: 22px; color: #a3adba; }
+.tile.flights.on .state { color: #cfe3f7; }
+.planes { margin-top: 6px; }
+.plane {
+  float: left; width: 24%; margin-right: 1%; padding: 4px 8px; border-radius: 8px;
+  background: #414a57; color: #fff; text-decoration: none; overflow: hidden;
+}
+.plane .cs { font-size: 17px; font-weight: bold; white-space: nowrap; overflow: hidden; }
+.plane .meta { font-size: 13px; color: #c3ccd8; white-space: nowrap; overflow: hidden; }
 .tile.busy { opacity: 0.6; }
 .tile.off-line { opacity: 0.4; }
 .name { font-size: 18px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

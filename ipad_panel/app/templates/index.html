@@ -24,12 +24,13 @@
 <div id="error">{{ config.labels.offline }}</div>
 {% macro btn(action, label) %}<button type="button" data-action="{{ action }}">{{ label }}</button>{% endmacro %}
 {% for section in config.sections %}
+{% if section.width < 100 %}<div class="part narrow" style="width:{{ section.width }}%">{% else %}<div class="part">{% endif %}
 <h2>{{ section.name }}</h2>
 <div class="grid">
   {% for e in section.entities %}
-  <div class="cell">
-    {% set tap = 'run' if e.domain in ['scene', 'script', 'button'] else 'toggle' if e.domain in ['light', 'switch', 'fan', 'input_boolean', 'media_player'] else '' %}
-    {% set base = 'tile' if e.domain in ['light', 'climate', 'input_number', 'cover'] else 'tile short' %}
+  {% if e.type == 'flights' %}<div class="cell" style="width:100%">{% elif section.width < 100 %}<div class="cell" style="width:{{ section.cell }}%">{% else %}<div class="cell">{% endif %}
+    {% set tap = 'map' if e.type == 'flights' else 'run' if e.domain in ['scene', 'script', 'button'] else 'toggle' if e.domain in ['light', 'switch', 'fan', 'input_boolean', 'media_player'] else '' %}
+    {% set base = 'tile short flights' if e.type == 'flights' else 'tile' if e.domain in ['light', 'climate', 'input_number', 'cover'] else 'tile short' %}
     <div class="{{ base }}" data-base="{{ base }}" data-entity="{{ e.id }}"{% if tap %} data-action="{{ tap }}" onclick=""{% endif %}>
       <div class="name">{{ e.name or e.id }}</div>
       <div class="state">&hellip;</div>
@@ -39,12 +40,15 @@
       {% elif e.domain == 'cover' %}
       <div class="controls three">{{ btn('open', '▲') }}{{ btn('stop', '■') }}{{ btn('close', '▼') }}</div>
       {% endif %}
+      {% if e.type == 'flights' %}<div class="planes"></div>{% endif %}
     </div>
   </div>
   {% endfor %}
 </div>
+</div>
 {% endfor %}
-<script>var LABELS = {{ {'sun': 'Sonne' if config.language == 'de' else 'Sol'} | tojson }};</script>
+<div class="end"></div>
+<script>var LABELS = {{ {'sun': 'Sonne' if config.language == 'de' else 'Sol', 'map': config.labels.flights_map} | tojson }};</script>
 <script src="/static/panel.js"></script>
 </body>
 </html>
