@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="{{ config.language }}">
+<head>
+<meta charset="utf-8">
+<title>{{ config.title }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="/static/panel.css">
+</head>
+<body>
+<div id="header">
+  <div id="clockbox"><div id="clock"></div><div id="date"></div></div>
+  {% if config.weather %}
+  <div id="now">
+    <div id="w-icon"></div>
+    <div id="w-text"><div id="w-temp"></div><div id="w-cond"></div><div id="w-details"></div><div id="w-sun"></div></div>
+  </div>
+  <div id="forecast"></div>
+  {% else %}
+  <div id="title">{{ config.title }}</div>
+  {% endif %}
+</div>
+<div id="error">{{ config.labels.offline }}</div>
+{% macro btn(action, label) %}<button type="button" data-action="{{ action }}">{{ label }}</button>{% endmacro %}
+{% for section in config.sections %}
+<h2>{{ section.name }}</h2>
+<div class="grid">
+  {% for e in section.entities %}
+  <div class="cell">
+    {% set tap = 'run' if e.domain in ['scene', 'script', 'button'] else 'toggle' if e.domain in ['light', 'switch', 'fan', 'input_boolean', 'media_player'] else '' %}
+    {% set base = 'tile' if e.domain in ['light', 'climate', 'input_number', 'cover'] else 'tile short' %}
+    <div class="{{ base }}" data-base="{{ base }}" data-entity="{{ e.id }}"{% if tap %} data-action="{{ tap }}" onclick=""{% endif %}>
+      <div class="name">{{ e.name or e.id }}</div>
+      <div class="state">&hellip;</div>
+      <div class="sub"></div>
+      {% if e.domain in ['light', 'climate', 'input_number'] %}
+      <div class="controls two">{{ btn('down', '−') }}{{ btn('up', '+') }}</div>
+      {% elif e.domain == 'cover' %}
+      <div class="controls three">{{ btn('open', '▲') }}{{ btn('stop', '■') }}{{ btn('close', '▼') }}</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+<script>var LABELS = {{ {'sun': 'Sonne' if config.language == 'de' else 'Sol'} | tojson }};</script>
+<script src="/static/panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+/* Floats only: old iOS Safari has no usable flexbox, grid or CSS variables. */
+* { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+  margin: 0; padding: 12px; background: #15181d; color: #f2f4f7;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%;
+}
+
+/* Top strip: clock and date, current weather, daily forecast */
+#header { margin: 0 6px 4px; padding: 14px 16px; border-radius: 14px; background: #1f242c; overflow: hidden; }
+#clockbox { float: left; width: 24%; }
+#clock { font-size: 56px; line-height: 60px; font-weight: 300; }
+#date { margin-top: 4px; font-size: 17px; color: #a3adba; }
+#title { float: left; font-size: 26px; line-height: 60px; }
+#now { float: left; width: 33%; padding-left: 12px; border-left: 1px solid #333b46; }
+#w-icon { float: left; width: 64px; font-size: 50px; line-height: 64px; text-align: center; }
+#w-text { margin-left: 74px; }
+#w-temp { font-size: 30px; line-height: 34px; }
+#w-cond { font-size: 16px; }
+#w-details, #w-sun { margin-top: 2px; font-size: 14px; color: #a3adba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#forecast { float: right; width: 43%; }
+.fday { float: left; width: 20%; text-align: center; }
+.fday .d { font-size: 15px; color: #a3adba; }
+.fday .i { font-size: 28px; line-height: 38px; }
+.fday .t { font-size: 15px; }
+.fday .t span { color: #8a94a3; }
+.fday .r { font-size: 13px; color: #7fb3e8; min-height: 16px; }
+
+#error { display: none; margin: 6px; padding: 12px; border-radius: 8px; background: #a32f2f; }
+h2 { margin: 14px 6px 4px; font-size: 17px; font-weight: normal; color: #a3adba; }
+.grid:after { content: ""; display: block; clear: both; }
+.cell { float: left; width: 25%; padding: 6px; }
+.tile { height: 170px; padding: 14px; border-radius: 12px; background: #272d36; position: relative; overflow: hidden; }
+.tile[data-action] { cursor: pointer; }
+.tile.on { background: #f3c04b; color: #1d1a10; }
+.tile.heat { background: #c8642c; color: #fff4ec; }
+.tile.heat .sub { color: #ffe1cc; }
+.tile.short { height: 112px; }
+.tile.busy { opacity: 0.6; }
+.tile.off-line { opacity: 0.4; }
+.name { font-size: 18px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state { margin-top: 4px; font-size: 30px; line-height: 36px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub { font-size: 15px; color: #a3adba; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.on .sub { color: #4a3d10; }
+.controls { position: absolute; left: 10px; right: 10px; bottom: 10px; }
+.controls button {
+  float: left; height: 50px; margin: 0; padding: 0; border: 2px solid transparent; border-radius: 10px;
+  background: #414a57; background-clip: padding-box; color: #fff; font-size: 24px; -webkit-appearance: none;
+}
+.two button { width: 50%; }
+.three button { width: 33.33%; }
+.on .controls button { background-color: #6b5215; }
+.heat .controls button { background-color: #8e3f15; }
+
+@media (max-width: 900px) {
+  .cell { width: 33.33%; }
+  #clockbox { width: 40%; }
+  #now { width: 60%; }
+  #forecast { float: left; clear: both; width: 100%; margin-top: 12px; padding-top: 10px; border-top: 1px solid #333b46; }
+}
+@media (max-width: 560px) { .cell { width: 50%; } }
