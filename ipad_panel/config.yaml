@@ -1,5 +1,5 @@
 name: iPad Wall Panel
-version: "1.5.0"
+version: "1.6.0"
 slug: ipad_panel
 description: Simple wall panel for old tablets whose browser cannot load the Home Assistant frontend
 url: https://github.com/gabrielyuras/testrepo

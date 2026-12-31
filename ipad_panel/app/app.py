@@ -377,7 +377,16 @@ def normalize(config):
         "night_start": clock(dim.get("night_start"), "22:00"),  # minutes after midnight
         "night_end": clock(dim.get("night_end"), "06:30"),
     }
+    # Personal messages for chosen days (MM-DD) instead of the daily quote.
+    # They live only in the panel's own options, never in this repository.
+    special_days = {}
+    for item in config.get("special_days") or []:
+        if isinstance(item, dict) and str(item.get("date", "")).count("-") == 1 and item.get("text"):
+            special_days[str(item["date"]).strip()] = {"text": str(item["text"]),
+                                                       "author": str(item.get("author", "")),
+                                                       "special": True}
     return {"title": config.get("title", "Home"), "language": language, "dim": dim_settings,
+            "special_days": special_days,
             "labels": LABELS[language], "sections": sections,
             "weather": weather, "forecast_days": int(config.get("forecast_days", 5))}
 
@@ -630,7 +639,8 @@ def create_app(ha, config):
                 zone = ZoneInfo(ha.time_zone())
             except Exception:
                 zone = timezone.utc
-            result["_quote"] = quote_for(datetime.now(zone).date())
+            today = datetime.now(zone).date()
+            result["_quote"] = config["special_days"].get(today.strftime("%m-%d")) or quote_for(today)
         return result
 
     @app.after_request

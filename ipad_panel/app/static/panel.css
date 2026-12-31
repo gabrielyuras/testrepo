@@ -57,6 +57,10 @@ h2 { margin: 14px 6px 4px; font-size: 17px; font-weight: normal; color: #a3adba;
 /* Daily quote */
 .tile.quote { padding: 14px 20px; background: #232a35; }
 #quote-text { font-family: Georgia, "Times New Roman", serif; font-size: 20px; line-height: 26px; font-style: italic; color: #e6e9ee; max-height: 52px; overflow: hidden; }
+/* Personal message on special days */
+.tile.quote.special { background: #6b2f45; }
+.tile.quote.special #quote-text { color: #fff2f5; font-style: normal; }
+.tile.quote.special #quote-author { color: #f4c6d4; }
 #quote-text.long { font-size: 16px; line-height: 20px; max-height: 60px; }
 #quote-author { margin-top: 6px; font-size: 14px; color: #a3adba; text-align: right; }
 .tile.flights.on { background: #2c4a6b; color: #f2f4f7; }

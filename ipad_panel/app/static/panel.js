@@ -125,7 +125,9 @@
       setText('quote-text', '„' + states._quote.text + '“');
       var quoteBox = document.getElementById('quote-text');
       if (quoteBox) { quoteBox.className = states._quote.text.length > 100 ? 'long' : ''; }
-      setText('quote-author', '– ' + states._quote.author);
+      setText('quote-author', states._quote.author ? '– ' + states._quote.author : '');
+      var quoteTile = document.getElementById('quote-text').parentNode;
+      quoteTile.className = 'tile short quote' + (states._quote.special ? ' special' : '');
     }
     var cells = document.querySelectorAll('.airing-cell');
     for (var i = 0; i < cells.length; i++) {
