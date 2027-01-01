@@ -609,6 +609,28 @@ def header_info(ha, states, config):
     return info
 
 
+# Cloud thermostats (Tuya) confirm a new setpoint only after several seconds.
+# Until then the panel keeps the value it asked for, so repeated taps count up
+# from it and the tile shows it at once.
+PENDING_SECONDS = 45
+_pending = {}
+_pending_lock = threading.Lock()
+
+
+def pending_target(entity_id, reported):
+    """The setpoint just requested, while the thermostat has not reported it yet."""
+    with _pending_lock:
+        item = _pending.get(entity_id)
+        if not item:
+            return None
+        target, since = item
+        if time.monotonic() - since > PENDING_SECONDS or \
+                (_is_number(reported) and abs(float(reported) - target) < 0.01):
+            del _pending[entity_id]
+            return None
+        return target
+
+
 def perform_action(ha, entity_id, action):
     domain, service, extra = ACTIONS[domain_of(entity_id)][action]
     data = {"entity_id": entity_id, **extra}
@@ -617,9 +639,13 @@ def perform_action(ha, entity_id, action):
         if attributes.get("temperature") is None:
             raise ValueError("Climate entity has no target temperature")
         step = attributes.get("target_temp_step") or 0.5
-        target = attributes["temperature"] + (step if action == "up" else -step)
+        base = pending_target(entity_id, attributes["temperature"])
+        base = attributes["temperature"] if base is None else base
+        target = base + (step if action == "up" else -step)
         target = max(attributes.get("min_temp", 5), min(attributes.get("max_temp", 30), target))
         data["temperature"] = round(target, 2)
+        with _pending_lock:
+            _pending[entity_id] = (data["temperature"], time.monotonic())
     ha.call(domain, service, data)
 
 
@@ -635,6 +661,14 @@ def create_app(ha, config):
                   if entity["type"] == "flights" and states.get(eid) is not None
                   else describe(entity, states.get(eid), labels, states)
                   for eid, entity in entities.items()}
+        for eid, entity in entities.items():
+            raw = states.get(eid)
+            if entity["domain"] == "climate" and raw is not None:
+                target = pending_target(eid, raw["attributes"].get("temperature"))
+                if target is not None:
+                    # Show the requested value (and judge heating by it) until confirmed
+                    shown = dict(raw, attributes=dict(raw["attributes"], temperature=target))
+                    result[eid] = describe(entity, shown, labels, states)
         result["_header"] = header_info(ha, states, config)
         result["_build"] = BUILD_ID
         for index, section in enumerate(config["sections"]):
