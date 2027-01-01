@@ -405,6 +405,10 @@ def describe(entity, raw, labels, states=None):
                            "humidity": str(round(float(humidity["state"])))
                            if humidity is not None and _is_number(humidity["state"]) else ""}
     room = (states or {}).get(entity.get("sensor") or "")
+    if entity["domain"] == "climate" and entity.get("sensor") and result["available"] \
+            and _is_number(raw["attributes"].get("temperature")):
+        # The room sensor is shown below; the thermostat's own reading would confuse
+        result["text"] = f"{format_number(raw['attributes']['temperature'])} °C"
     if room is not None and _is_number(room["state"]) and result["available"]:
         target = raw["attributes"].get("temperature") if entity["domain"] == "climate" \
             else raw["state"]
