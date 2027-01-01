@@ -409,6 +409,8 @@ def describe(entity, raw, labels, states=None):
             and _is_number(raw["attributes"].get("temperature")):
         # The room sensor is shown below; the thermostat's own reading would confuse
         result["text"] = f"{format_number(raw['attributes']['temperature'])} °C"
+        # A thermostat is always "on"; the tile is coloured only while it heats
+        result["on"] = False
     if room is not None and _is_number(room["state"]) and result["available"]:
         target = raw["attributes"].get("temperature") if entity["domain"] == "climate" \
             else raw["state"]
